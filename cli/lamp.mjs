@@ -127,9 +127,13 @@ Mac app Lamp made in Swift, built and run on this Mac.
       password; accept Google's terms for Android's tools, with "add android"), so they run it in a terminal
       themselves. "forget" lets one go ("forget android": lamp's emulators and its key to the person's devices).
   lamp share [folder] --words "What it is" [--name N] [--line "A line under its name"] [--by "Who made it"]
-             [--asks "Found a bug?|What's missing?"] [--shape fill|16:9] [--no-picture] [--no-file] [--anyway]
+             [--asks "Found a bug?|What's missing?"] [--notes "What's new|And more"] [--shape fill|16:9]
+             [--no-picture] [--no-file] [--anyway]
       Put the page on lamp.dev, where anyone with the link plays it and can send an idea. Public, so only when the
       person asks. Again, it sends the page as it is now to the same link, with the same words unless new ones are given.
+      --notes says what's new since the last share, a few short lines for the people who use it ("You can jump
+      higher now"): its page shows them under What's new, and the app's file carries them. Give them with every share
+      that changes what people see.
       Its app file goes with it (as lamp export makes it), so anyone can open it in Lamp too; --no-file leaves it out.
       --anyway shares a page that logged errors, or uses work that came with no license.
       An app of Lamp's (its folder is in Lamp's own, or a link to it) is shared by Lamp's app, which must be running,
@@ -1077,6 +1081,7 @@ async function main() {
     if (options.preview) {
       console.log(`Nothing was shared. This is what would go:\n${before ? `The link ${before.url}` : "A new link"} for "${words.name}"${words.by ? ` by ${words.by}` : ""}: ${words.line || words.words || "(no words yet: give --words)"}`);
       console.log(`Questions its page asks: ${words.asks.length ? words.asks.join(" · ") : "the page's own"}\nThe app's file: ${options["no-file"] ? "doesn't go" : "goes with it"}`);
+      if (options.notes !== undefined) console.log(`What's new: ${String(options.notes).split("|").map((line) => line.trim()).filter(Boolean).join(" · ")}`);
       return;
     }
     if (!words.words) throw new Problem('a link says what the page is: share it with --words "What it is, in a sentence or a few"');
@@ -1103,7 +1108,8 @@ async function main() {
     let sent;
     try {
       sent = await share({ layout, words, shape, picture: card.picture ? Buffer.from(card.picture, "base64") : null, said: (line) => console.log(line),
-        file: !options["no-file"], anyway: !!options.anyway, fromLamp: !!lampsOwn });
+        file: !options["no-file"], anyway: !!options.anyway, fromLamp: !!lampsOwn,
+        notes: options.notes !== undefined ? String(options.notes).split("|").map((line) => line.trim()).filter(Boolean) : [] });
     } finally {
       // Lamp is told of the link even when its page didn't go, so its card has the link that's out, not a second one.
       const link = lampsOwn ? readLink(layout.folder) : null;

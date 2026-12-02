@@ -127,9 +127,14 @@ test("ideas sent to the link come back to whoever shared it, and sharing again k
   assert.deepEqual((await ideas(layout.folder)).ideas, []);
 
   writeFileSync(join(folder, "game.js"), readFileSync(join(folder, "game.js"), "utf8") + "\n// a lighthouse\n");
-  const again = await share({ layout, words: { ...words, line: "Now with a lighthouse." }, shape: 1.7778 });
+  const again = await share({ layout, words: { ...words, line: "Now with a lighthouse." }, shape: 1.7778, notes: ["There's a lighthouse now"] });
   assert.deepEqual([again.version, again.url, store.records.get(link.id).line], [3, link.url, "Now with a lighthouse."]);
   assert.match(await (await played(link.id, 3, "game.js")).text(), /a lighthouse/);
+  // What's new goes on the link and is kept as Lamp keeps a release, and a share that says nothing new leaves it there.
+  assert.deepEqual(store.records.get(link.id).releases.map((release) => release.lines), [["There's a lighthouse now"]]);
+  assert.equal(JSON.parse(readFileSync(join(folder, ".lamp", "releases.json"), "utf8"))[0].number, 1);
+  await share({ layout, words, shape: 1.7778 });
+  assert.deepEqual(store.records.get(link.id).releases.map((release) => release.lines), [["There's a lighthouse now"]]);
 
   await unshare(layout.folder);
   assert.equal(store.records.has(link.id), false);
