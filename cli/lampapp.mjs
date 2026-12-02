@@ -2,8 +2,9 @@
 // lamp-app.json, which says what it is, with none of Lamp's own files in it (the Mac that opens it writes its own).
 // Unpacked into a folder lamp runs; Lamp's app reads the same file with its review and checks (`Sharing.open`).
 
+import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { inflateRawSync } from "node:zlib";
 import { Problem, RESOURCES, manifestOf, projectOf, stateOf } from "./state.mjs";
@@ -177,6 +178,57 @@ function releasesOf(app) {
     .filter((entry) => { const key = `${entry.date.getTime()} ${entry.lines.join("\n")}`; return !seen.has(key) && seen.add(key); })
     .slice(0, LIMITS.releases)
     .map((entry) => ({ date: entry.date.toISOString().replace(/\.\d+Z$/, "Z"), lines: entry.lines }));
+}
+
+/** Where an app's own record is: the folder, or `.lamp-wish/` beside a page laid out as Lamp puts one on GitHub. */
+function recordFolderOf(given) {
+  const folder = projectOf(given).folder;
+  return existsSync(join(folder, ".lamp-wish", "lamp-app.json")) ? join(folder, ".lamp-wish") : folder;
+}
+
+/**
+ * The app's own releases as its link shows them (`WishReleases.shown`): those that say something, newest first. Null when
+ * it has never recorded one, so a share that doesn't say leaves what the link has.
+ */
+export function ownReleases(given) {
+  const path = join(recordFolderOf(given), ".lamp", "releases.json");
+  if (!existsSync(path)) return null;
+  let list;
+  try { list = JSON.parse(readFileSync(path, "utf8")); } catch { return null; }
+  if (!Array.isArray(list)) return null;
+  return list.filter((entry) => Array.isArray(entry?.lines) && entry.lines.length && !Number.isNaN(new Date(entry.date).getTime()))
+    .sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, LIMITS.releases)
+    .map((entry) => ({ date: new Date(entry.date).toISOString().replace(/\.\d+Z$/, "Z"), lines: entry.lines }));
+}
+
+/**
+ * Records a release with what's new in it, as Lamp's Release Update records one (`WishReleases.record`), so the link's page
+ * shows it, the app's file carries it, and Lamp's app counts its next release from it: the version it was made at, when
+ * it's dated (to the second, as Lamp reads dates), its lines tidied as the site takes them, and its number after the latest.
+ * Answers it with `undo`, which takes this release back out of the record as it is then, keeping any recorded since.
+ */
+export function recordRelease(given, lines) {
+  const app = recordFolderOf(given), path = join(app, ".lamp", "releases.json");
+  const tidy = (line) => String(line).split(/\s+/).join(" ").replace(/^[•\-*· ]+|[•\-*· ]+$/g, "").slice(0, LIMITS.releaseLine);
+  const said = lines.flatMap((line) => String(line).split(/\r?\n/)).map(tidy).filter(Boolean).slice(0, LIMITS.releaseLines);
+  if (!said.length) return null;
+  let all = [];
+  try { const list = JSON.parse(readFileSync(path, "utf8")); if (Array.isArray(list)) all = list; } catch {}
+  let version = "";
+  try { version = execFileSync("git", ["-C", app, "rev-parse", "HEAD"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch {}
+  const latest = all.reduce((most, entry) => Math.max(most, Number.isInteger(entry?.number) ? entry.number : 0), 0) || all.length;
+  const release = { version, date: new Date().toISOString().replace(/\.\d+Z$/, "Z"), lines: said, number: latest + 1 };
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, JSON.stringify([release, ...all].slice(0, 200), null, 2));
+  const undo = () => {
+    let now;
+    try { now = JSON.parse(readFileSync(path, "utf8")); } catch { return; }
+    if (!Array.isArray(now)) return;
+    const left = now.filter((entry) => !(entry?.date === release.date && entry?.number === release.number && JSON.stringify(entry?.lines) === JSON.stringify(release.lines)));
+    if (left.length === now.length) return;
+    if (left.length) writeFileSync(path, JSON.stringify(left, null, 2)); else rmSync(path, { force: true });
+  };
+  return { ...release, undo };
 }
 
 /** Every regular file under `dir`, by its path from `dir` (`prefix` before it), none hidden unless `hidden` lets it, no link followed. */

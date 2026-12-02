@@ -194,6 +194,10 @@ Only when the person asks: a link is public, and anyone who has it can play the 
   or not, to the link Lamp already has for it, and `ideas` and `unshare` work on that link too. Run `{{lamp}} share` with
   no words of your own (it keeps the link's), and give `--line`, `--by` or `--asks "a|b"` only for what the person
   wants changed.
+- **What's new:** each time you share again after changes people will notice, give `--notes "One line|Another"`: a few
+  short lines on what's new since the last share, from what you changed, in words for the people who use it ("You can
+  jump higher now"), never about code. The link's page shows them under What's new and the app's file carries them.
+  Put them in the preview for the person to change, and leave them out when nothing they'd see changed.
 - **Any other app of Lamp's** (a Mac or iPhone app, a wish of several; the preview says it's going through Lamp) is
   shared by Lamp, which must be open, filled as its Share Link card fills itself: its words, the questions and what's new
   Lamp writes, its file, its GitHub release. Give `--notes "What's new|And more"` and the rest only for what the person

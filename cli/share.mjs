@@ -15,7 +15,7 @@ import { NOTES_FILE, Problem, stateOf } from "./state.mjs";
 import { ANY_BROWSER, CONTROLLERS, CONTROLLERS_FILE, DEVICE_FILE, lampJS, LIBRARIES } from "./dev.mjs";
 import { LIMITS, FILE_LIMITS, PAGE_LIMITS } from "../site/lib/shared-wishes.js";
 import { ideasOf, makerOf, pageUp, publishLink, removeFile, removeIdea, removeLink, replyIdea, sendFile, siteOrigin } from "./link.mjs";
-import { exportApp, sourceLinkOf, takenLinksOf } from "./lampapp.mjs";
+import { exportApp, ownReleases, recordRelease, sourceLinkOf, takenLinksOf } from "./lampapp.mjs";
 import { scaled, sizeOf } from "./png.mjs";
 import { ignoredFor } from "./ignore.mjs";
 
@@ -213,7 +213,20 @@ export function iconOf(layout) {
   return null;
 }
 
-export async function share({ layout, words, picture = null, shape = "fill", site = siteOrigin(), said = () => {}, file = true, anyway = false, github, fromLamp = false }) {
+export async function share({ notes = [], ...given }) {
+  // What's new in this share (`--notes`), recorded as Lamp's Release Update records it, before the app's file is made so
+  // the file carries it too; taken back if the share fails before the link has it.
+  const recorded = notes.length ? recordRelease(given.layout.folder, notes) : null;
+  const progress = { published: false };
+  try {
+    return await shareNow(given, progress);
+  } catch (error) {
+    if (!progress.published) recorded?.undo();
+    throw error;
+  }
+}
+
+async function shareNow({ layout, words, picture = null, shape = "fill", site = siteOrigin(), said = () => {}, file = true, anyway = false, github, fromLamp = false }, progress) {
   // The folder's own link when it has one on this site, changed in place; a link that's gone is made again.
   let earlier = readLink(layout.folder);
   if (earlier && earlier.site !== site) earlier = null;
@@ -238,6 +251,10 @@ export async function share({ layout, words, picture = null, shape = "fill", sit
     ...(words.asks?.length ? { asks: words.asks } : {}), ...(picture ? { picture: picture.toString("base64") } : {}),
     ...(repo ? { github: repo } : {}),
   };
+  // What's new in each release, as Lamp's Share Link sends it; an app that never recorded one says nothing, so its link
+  // keeps what it has.
+  const releases = ownReleases(layout.folder);
+  if (releases) body.releases = releases;
   // The app's icon, which its page shows beside its name and in the browser's tab, as Lamp's Share Link sends it.
   const icon = iconOf(layout);
   if (icon) body.icon = icon.toString("base64");
@@ -249,7 +266,9 @@ export async function share({ layout, words, picture = null, shape = "fill", sit
   if (taken.length) body.with = taken;
   // A file an earlier share sent stays on the record until it's taken away, so a retry after a failed removal tries again.
   // A link that's a Lamp's (`fromLamp`, the app in its own folder) stays so in every write, a share that fails partway too.
-  let link = { site, ...(await publishLink({ site, body, earlier, account: accountFor(site)?.key })), ...words, shape, ...(earlier?.file ? { file: true } : {}),
+  const published = await publishLink({ site, body, earlier, account: accountFor(site)?.key });
+  progress.published = true;
+  let link = { site, ...published, ...words, shape, ...(earlier?.file ? { file: true } : {}),
     ...(fromLamp ? { fromLamp: true } : {}) };
   // Kept before the page goes up: a link whose page didn't make it is still this folder's to send again or take down.
   writeLink(layout.folder, link);
