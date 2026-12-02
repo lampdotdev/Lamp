@@ -205,15 +205,14 @@ export function ownReleases(given) {
  * Records a release with what's new in it, as Lamp's Release Update records one (`WishReleases.record`), so the link's page
  * shows it, the app's file carries it, and Lamp's app counts its next release from it: the version it was made at, when
  * it's dated (to the second, as Lamp reads dates), its lines tidied as the site takes them, and its number after the latest.
- * Answers it with `undo`, which puts the record back as it was.
+ * Answers it with `undo`, which takes this release back out of the record as it is then, keeping any recorded since.
  */
 export function recordRelease(given, lines) {
   const app = recordFolderOf(given), path = join(app, ".lamp", "releases.json");
   const tidy = (line) => String(line).split(/\s+/).join(" ").replace(/^[•\-*· ]+|[•\-*· ]+$/g, "").slice(0, LIMITS.releaseLine);
   const said = lines.flatMap((line) => String(line).split(/\r?\n/)).map(tidy).filter(Boolean).slice(0, LIMITS.releaseLines);
   if (!said.length) return null;
-  let all = [], before = null;
-  try { before = readFileSync(path); } catch {}
+  let all = [];
   try { const list = JSON.parse(readFileSync(path, "utf8")); if (Array.isArray(list)) all = list; } catch {}
   let version = "";
   try { version = execFileSync("git", ["-C", app, "rev-parse", "HEAD"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch {}
@@ -221,7 +220,15 @@ export function recordRelease(given, lines) {
   const release = { version, date: new Date().toISOString().replace(/\.\d+Z$/, "Z"), lines: said, number: latest + 1 };
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, JSON.stringify([release, ...all].slice(0, 200), null, 2));
-  return { ...release, undo: () => { if (before) writeFileSync(path, before); else rmSync(path, { force: true }); } };
+  const undo = () => {
+    let now;
+    try { now = JSON.parse(readFileSync(path, "utf8")); } catch { return; }
+    if (!Array.isArray(now)) return;
+    const left = now.filter((entry) => !(entry?.date === release.date && entry?.number === release.number && JSON.stringify(entry?.lines) === JSON.stringify(release.lines)));
+    if (left.length === now.length) return;
+    if (left.length) writeFileSync(path, JSON.stringify(left, null, 2)); else rmSync(path, { force: true });
+  };
+  return { ...release, undo };
 }
 
 /** Every regular file under `dir`, by its path from `dir` (`prefix` before it), none hidden unless `hidden` lets it, no link followed. */
