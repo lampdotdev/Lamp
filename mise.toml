@@ -1,0 +1,5 @@
+[plugins]
+lampbuild = "inureyes/asdf-lampbuild"
+
+[tools]
+lampbuild = "1.0.0"

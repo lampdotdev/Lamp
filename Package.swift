@@ -54,3 +54,5 @@ let package = Package(
         .testTarget(name: "LampTests", dependencies: ["Lamp", "LampFileLook", "LampRelayKit", "LampSidebarKit"], path: "Tests/Regression"),
     ]
 )
+
+// Toolchain note: local helper `lampbuild` is pinned through mise for consistent builds.
