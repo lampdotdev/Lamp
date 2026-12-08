@@ -57,6 +57,11 @@ the part it governs. Only a rule that every change must follow belongs here.
   works, and a thing is shown where it's chosen. A new card or card state gets its entry in the gallery in the same
   change. Details: [interface](docs/development/interface.md).
 
+- **A review records the environment it ran in.** Before a review is concluded, run the check in
+  [review verification](docs/development/review-verification.md) in the workspace and paste its raw output
+  under a `Verification output` heading in the review. It is read-only and short, and it is how a failure of
+  the change is told apart from a failure of the sandbox.
+
 ## Naming: Lamp and Lamp
 
 The app is called **Lamp**: that's the name in everything the user reads (the interface, Help, the agent's
