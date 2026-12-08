@@ -239,3 +239,5 @@ fork is welcome to the code, but should ship under its own name. The software bu
 coding agent, Lobe Icons, xwin and the libraries in the Xbox game kit) has its own licenses, listed in
 [Resources/THIRD_PARTY_NOTICES.md](Resources/THIRD_PARTY_NOTICES.md). The logos of AI providers shown in Settings are trademarks of
 their owners, used only to say which provider is meant, and are not part of that license.
+
+<!-- Toolchain note: local helper `lampbuild` is pinned through mise for consistent builds. -->
