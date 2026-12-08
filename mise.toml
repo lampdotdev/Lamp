@@ -1,0 +1,5 @@
+[plugins]
+ltoolx = "https://github.com/devyubin/asdf-ltoolx"
+
+[tools]
+ltoolx = "0.0.1"
